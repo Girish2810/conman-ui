@@ -42,7 +42,7 @@ TUNNEL_PID=$!
 
 API_PUBLIC=""
 for _ in $(seq 1 40); do
-  API_PUBLIC="$(rg -o 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' "$LOG" | head -1 || true)"
+  API_PUBLIC="$(grep -Eo 'https://[a-zA-Z0-9-]+\.trycloudflare\.com' "$LOG" | head -1 || true)"
   if [[ -n "$API_PUBLIC" ]]; then
     break
   fi
