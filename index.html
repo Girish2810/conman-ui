@@ -192,9 +192,25 @@
       return (apiEl.value || "").trim().replace(/\/$/, "");
     }
 
+    function isValidApiBase(base) {
+      if (!base) return false;
+      try {
+        const u = new URL(base);
+        // Pages host is the UI, not the API — common mistake that returns HTML → "Unexpected token '<'"
+        if (u.hostname.endsWith("github.io")) return false;
+        if (!/^https?:$/.test(u.protocol)) return false;
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
     function apiUrl(path) {
       const base = apiBase();
       if (!base) throw new Error("Set API base URL first (from Girish’s tunnel)");
+      if (!isValidApiBase(base)) {
+        throw new Error("API must be Girish’s trycloudflare.com tunnel — not the github.io page URL");
+      }
       return base + path;
     }
 
@@ -218,27 +234,41 @@
 
     function loadApiFromQueryOrStorage() {
       const q = new URLSearchParams(location.search).get("api");
-      if (q) {
+      if (q && isValidApiBase(q.replace(/\/$/, ""))) {
         apiEl.value = q;
         localStorage.setItem(LS_KEY, q);
-        // clean query so she can bookmark without huge URL if she wants
       } else {
-        apiEl.value = localStorage.getItem(LS_KEY) || "";
+        const stored = localStorage.getItem(LS_KEY) || "";
+        apiEl.value = isValidApiBase(stored.replace(/\/$/, "")) ? stored : "";
       }
-      // Same-origin fallback when opened via cloudflared (UI+API together)
-      if (!apiEl.value && location.protocol.startsWith("http")) {
+      // Same-origin fallback when opened via cloudflared tunnel (UI+API together)
+      if (!apiEl.value && location.protocol.startsWith("http") && isValidApiBase(location.origin)) {
         apiEl.value = location.origin;
+      }
+      if (apiBase() && !isValidApiBase(apiBase())) {
+        apiEl.value = "";
+        localStorage.removeItem(LS_KEY);
       }
     }
 
     async function refreshStatus() {
       if (!apiBase()) {
-        setStatus(false, "paste Girish’s tunnel URL above, then Save");
+        setStatus(false, "paste Girish’s trycloudflare.com tunnel URL above (not github.io), then Save");
+        return;
+      }
+      if (!isValidApiBase(apiBase())) {
+        setStatus(false, "wrong URL — use the trycloudflare.com link from start-public.sh, not github.io");
         return;
       }
       try {
         const r = await fetch(apiUrl("/api/status"));
-        const j = await r.json();
+        const ct = r.headers.get("content-type") || "";
+        const text = await r.text();
+        if (!ct.includes("application/json")) {
+          setStatus(false, "API returned HTML — wrong base URL (need trycloudflare.com tunnel)");
+          return;
+        }
+        const j = JSON.parse(text);
         if (!j.ok) {
           setStatus(false, j.error || "API reachable but kubectl not ready");
           return;
@@ -305,6 +335,10 @@
     }
 
     saveBtn.addEventListener("click", () => {
+      if (!isValidApiBase(apiBase())) {
+        setStatus(false, "wrong URL — paste trycloudflare.com from Girish, not github.io");
+        return;
+      }
       localStorage.setItem(LS_KEY, apiBase());
       appendLog('<span class="meta">Saved API URL in this browser</span>');
       refreshStatus();
