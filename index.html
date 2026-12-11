@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ConMan add</title>
+  <style>
+    :root {
+      --bg: #12161c;
+      --panel: #1a212b;
+      --line: #2c3644;
+      --text: #e8eef6;
+      --muted: #8b9bb0;
+      --accent: #e8a54b;
+      --ok: #3dbe7a;
+      --bad: #e85d5d;
+      --mono: "IBM Plex Mono", "SF Mono", ui-monospace, Menlo, monospace;
+      --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      font-family: var(--sans);
+      color: var(--text);
+      background:
+        radial-gradient(1200px 600px at 10% -10%, #243044 0%, transparent 55%),
+        radial-gradient(900px 500px at 100% 0%, #2a2218 0%, transparent 45%),
+        var(--bg);
+    }
+    main { max-width: 720px; margin: 0 auto; padding: 48px 20px 64px; }
+    h1 { font-size: 1.65rem; font-weight: 600; letter-spacing: -0.02em; margin: 0 0 8px; }
+    .sub { color: var(--muted); font-size: 0.95rem; line-height: 1.45; margin: 0 0 28px; }
+    .panel {
+      background: color-mix(in srgb, var(--panel) 92%, black);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 20px;
+      margin-bottom: 14px;
+    }
+    label {
+      display: block;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      margin-bottom: 8px;
+    }
+    textarea, input[type="url"], input[type="text"] {
+      width: 100%;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: #0e1218;
+      color: var(--text);
+      font-family: var(--mono);
+      font-size: 0.95rem;
+      padding: 12px 14px;
+      outline: none;
+    }
+    textarea { min-height: 110px; resize: vertical; }
+    textarea:focus, input:focus { border-color: var(--accent); }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      margin-top: 16px;
+    }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 0.92rem;
+      text-transform: none;
+      letter-spacing: 0;
+      cursor: pointer;
+      margin: 0;
+      user-select: none;
+    }
+    .check input { accent-color: var(--accent); width: 16px; height: 16px; }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 10px 16px;
+      font: 600 0.92rem var(--sans);
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    .primary { background: var(--accent); color: #1a1208; }
+    .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+    .status {
+      margin-top: 16px;
+      font-family: var(--mono);
+      font-size: 0.78rem;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+    .status .dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      border-radius: 50%;
+      margin-right: 8px;
+      background: var(--muted);
+      vertical-align: middle;
+    }
+    .status.ok .dot { background: var(--ok); }
+    .status.bad .dot { background: var(--bad); }
+    .log {
+      margin-top: 8px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: #0b0f14;
+      min-height: 160px;
+      max-height: 48vh;
+      overflow: auto;
+      padding: 14px 16px;
+      font-family: var(--mono);
+      font-size: 0.8rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: #c9d4e3;
+    }
+    .log .ok { color: var(--ok); }
+    .log .bad { color: var(--bad); }
+    .log .meta { color: var(--muted); }
+    .hint { margin-top: 18px; color: var(--muted); font-size: 0.85rem; line-height: 1.5; }
+    code {
+      font-family: var(--mono);
+      font-size: 0.84em;
+      background: #0e1218;
+      padding: 1px 6px;
+      border-radius: 4px;
+      border: 1px solid var(--line);
+    }
+    .api-row { display: flex; gap: 8px; }
+    .api-row input { flex: 1; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Add Bolt ConMan entry</h1>
+    <p class="sub">
+      Public UI — type a distribution id. Work runs on Girish’s laptop API
+      (kubectl → polaris worker). Nothing new is deployed to the cluster.
+    </p>
+
+    <div class="panel">
+      <label for="api">API base URL (Girish’s tunnel)</label>
+      <div class="api-row">
+        <input id="api" type="url" placeholder="https://xxxx.trycloudflare.com" spellcheck="false" />
+        <button class="ghost" type="button" id="saveApi">Save</button>
+      </div>
+      <div class="status" id="status"><span class="dot"></span>set API URL from Girish’s start-public.sh</div>
+    </div>
+
+    <div class="panel">
+      <label for="ids">Distribution id(s)</label>
+      <textarea id="ids" placeholder="amg00207d4&#10;amg01868d3&#10;amg02189d6" spellcheck="false"></textarea>
+
+      <div class="row">
+        <label class="check">
+          <input type="checkbox" id="dry" checked />
+          Dry-run first (recommended)
+        </label>
+        <span style="flex:1"></span>
+        <button class="ghost" type="button" id="prep">Prepare binary</button>
+        <button class="primary" type="button" id="run">Run</button>
+      </div>
+    </div>
+
+    <div class="log" id="log">Ready.</div>
+
+    <p class="hint">
+      Girish (daily): kubeconfig setup → <code>./start-public.sh</code> → share the link it prints.
+      You only need this page + the API URL he gives you.
+    </p>
+  </main>
+
+  <script>
+    const LS_KEY = "conmanApiBase";
+    const statusEl = document.getElementById("status");
+    const logEl = document.getElementById("log");
+    const idsEl = document.getElementById("ids");
+    const dryEl = document.getElementById("dry");
+    const apiEl = document.getElementById("api");
+    const runBtn = document.getElementById("run");
+    const prepBtn = document.getElementById("prep");
+    const saveBtn = document.getElementById("saveApi");
+
+    function apiBase() {
+      return (apiEl.value || "").trim().replace(/\/$/, "");
+    }
+
+    function apiUrl(path) {
+      const base = apiBase();
+      if (!base) throw new Error("Set API base URL first (from Girish’s tunnel)");
+      return base + path;
+    }
+
+    function setStatus(ok, text) {
+      statusEl.className = "status " + (ok ? "ok" : "bad");
+      statusEl.innerHTML = '<span class="dot"></span>' + text;
+    }
+
+    function appendLog(html) {
+      if (logEl.textContent === "Ready.") logEl.innerHTML = "";
+      logEl.innerHTML += html + "\n";
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function escapeHtml(s) {
+      return String(s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;");
+    }
+
+    function loadApiFromQueryOrStorage() {
+      const q = new URLSearchParams(location.search).get("api");
+      if (q) {
+        apiEl.value = q;
+        localStorage.setItem(LS_KEY, q);
+        // clean query so she can bookmark without huge URL if she wants
+      } else {
+        apiEl.value = localStorage.getItem(LS_KEY) || "";
+      }
+      // Same-origin fallback when opened via cloudflared (UI+API together)
+      if (!apiEl.value && location.protocol.startsWith("http")) {
+        apiEl.value = location.origin;
+      }
+    }
+
+    async function refreshStatus() {
+      if (!apiBase()) {
+        setStatus(false, "paste Girish’s tunnel URL above, then Save");
+        return;
+      }
+      try {
+        const r = await fetch(apiUrl("/api/status"));
+        const j = await r.json();
+        if (!j.ok) {
+          setStatus(false, j.error || "API reachable but kubectl not ready");
+          return;
+        }
+        setStatus(
+          true,
+          `API online · pod ${j.pod} · ns ${j.namespace} · binary ${j.binary_in_pod ? "ready" : "will copy on first run"}`
+        );
+      } catch (e) {
+        setStatus(false, "API offline — Girish needs to run start-public.sh (" + e.message + ")");
+      }
+    }
+
+    async function prepare() {
+      prepBtn.disabled = true;
+      appendLog('<span class="meta">Preparing binary in pod…</span>');
+      try {
+        const r = await fetch(apiUrl("/api/prepare"), { method: "POST", body: "{}" });
+        const j = await r.json();
+        if (!j.ok) throw new Error(j.error || "prepare failed");
+        appendLog(`<span class="ok">OK</span> binary on ${j.pod}:${j.binary}`);
+        await refreshStatus();
+      } catch (e) {
+        appendLog(`<span class="bad">FAIL</span> ${e.message || e}`);
+      } finally {
+        prepBtn.disabled = false;
+      }
+    }
+
+    async function run() {
+      const distribution_ids = idsEl.value.trim();
+      if (!distribution_ids) {
+        appendLog('<span class="bad">Enter at least one distribution id</span>');
+        return;
+      }
+      runBtn.disabled = true;
+      prepBtn.disabled = true;
+      const dry_run = dryEl.checked;
+      appendLog(`<span class="meta">—— ${dry_run ? "DRY-RUN" : "APPLY"} ——</span>`);
+      try {
+        const r = await fetch(apiUrl("/api/run"), {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ distribution_ids, dry_run }),
+        });
+        const j = await r.json();
+        for (const row of j.results || []) {
+          const head = `${row.distribution_id} (${row.amg_id || "?"})`;
+          if (row.ok) {
+            appendLog(`<span class="ok">OK</span> ${head}`);
+            if (row.url) appendLog(`  url: ${row.url}`);
+            if (row.stdout) appendLog(`  <span class="meta">${escapeHtml(row.stdout)}</span>`);
+          } else {
+            appendLog(`<span class="bad">FAIL</span> ${head}`);
+            appendLog(`  <span class="bad">${escapeHtml(row.error || row.stderr || "unknown error")}</span>`);
+          }
+        }
+      } catch (e) {
+        appendLog(`<span class="bad">FAIL</span> ${e.message || e}`);
+      } finally {
+        runBtn.disabled = false;
+        prepBtn.disabled = false;
+      }
+    }
+
+    saveBtn.addEventListener("click", () => {
+      localStorage.setItem(LS_KEY, apiBase());
+      appendLog('<span class="meta">Saved API URL in this browser</span>');
+      refreshStatus();
+    });
+    runBtn.addEventListener("click", run);
+    prepBtn.addEventListener("click", prepare);
+    idsEl.addEventListener("keydown", (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter") run();
+    });
+
+    loadApiFromQueryOrStorage();
+    refreshStatus();
+    setInterval(refreshStatus, 15000);
+  </script>
+</body>
+</html>
